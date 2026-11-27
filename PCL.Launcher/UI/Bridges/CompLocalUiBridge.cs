@@ -10,7 +10,6 @@ public sealed class CompLocalUiBridge : ICompLocalUi
         LauncherCommon.RunInUi(() =>
         {
             if (PageRouter.CurrentPage is ICompLocalPage page) page.RefreshModList();
-            else UiInteraction.WarnMissing(nameof(OnJijResolved), "COMPLOCAL");
         });
     }
 
@@ -24,7 +23,6 @@ public sealed class CompLocalUiBridge : ICompLocalUi
         LauncherCommon.RunInUi(() =>
         {
             if (PageRouter.CurrentPage is ICompLocalPage page) page.RefreshModList();
-            else UiInteraction.WarnMissing(nameof(RefreshModList), "COMPLOCAL");
         });
     }
 
