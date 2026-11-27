@@ -1101,8 +1101,8 @@ public partial class MyListItem : Grid, IMyRadio
                         new TranslateYAnimation(
                             check,
                             -offset,
-                            160,
-                            ease: new FluentEaseOut(EasePower.Weak)),
+                            240,
+                            ease: new FluentEaseInOut(EasePower.Middle)),
                         new ColorAnimation(
                             this,
                             ForegroundProperty,
