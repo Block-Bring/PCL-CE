@@ -223,7 +223,11 @@ public static partial class GameLaunch
             McLaunchLog($"已将语言从 {currentLang} 修改为 {requiredLang}");
         }
 
-        if (!shouldUseDefault || !_ShouldEnableForceUnicodeFont())
+        var forceUnicodeFontConfigured = !string.Equals(
+            Ini.Read(setupFileAddress, "forceUnicodeFont", "none"),
+            "none",
+            StringComparison.OrdinalIgnoreCase);
+        if (!shouldUseDefault || forceUnicodeFontConfigured || !_ShouldEnableForceUnicodeFont())
             return;
         Ini.Write(setupFileAddress, "forceUnicodeFont", "true");
         McLaunchLog("已开启 forceUnicodeFont，确保当前启动器语言字体正常显示");
