@@ -20,7 +20,7 @@ public partial class PageLoginProfileViewModel : ViewModelBase
 
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
 
-    [ObservableProperty] public partial bool ShowSelectHint { get; set; } = true;
+    [ObservableProperty] public partial bool ShowSelectHint { get; set; }
 
     [ObservableProperty] public partial bool ShowCreateHint { get; set; }
 
@@ -37,13 +37,15 @@ public partial class PageLoginProfileViewModel : ViewModelBase
     public async Task ReloadAsync()
     {
         LauncherCommon.Log("[Profile] 刷新档案列表");
-        var profiles = await RunAsync(ct => Task.Run(
-            () =>
-            {
-                ProfileService.Load();
-                return ProfileService.Profiles.ToList();
-            },
-            ct));
+        var profiles = await RunAsync(ct => ProfileService.IsLoaded
+            ? Task.FromResult(ProfileService.Profiles.ToList())
+            : Task.Run(
+                () =>
+                {
+                    ProfileService.Load();
+                    return ProfileService.Profiles.ToList();
+                },
+                ct));
         if (profiles is null)
             return;
 
@@ -259,7 +261,7 @@ public sealed class ProfileItem
     public ProfileItem(McProfile profile)
     {
         Profile = profile;
-        var logoPath = GetHeadCachePath(profile);
+        var logoPath = LaunchLoginHelper.GetCachedSkinHeadPath(profile);
         if (logoPath is not null)
         {
             Logo = logoPath;
@@ -281,18 +283,4 @@ public sealed class ProfileItem
     public string Logo { get; }
 
     public string SvgIcon { get; }
-
-    private static string? GetHeadCachePath(McProfile profile)
-    {
-        if (string.IsNullOrEmpty(profile.SkinHeadId))
-            return null;
-        var path = Path.Combine(
-            LauncherPaths.Temp,
-            "Cache",
-            "Skin",
-            "Head",
-            profile.SkinHeadId + ".png");
-        var file = new FileInfo(path);
-        return file is { Exists: true, Length: > 0L } ? path : null;
-    }
 }

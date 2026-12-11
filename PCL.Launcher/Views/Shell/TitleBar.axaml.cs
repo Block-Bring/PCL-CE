@@ -4,25 +4,32 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using PCL.Core.App;
 using PCL.Core.UI.Theme;
 using PCL.Navigation;
 using PCL.UI.Controls;
+using PCL.UI.Theming;
 
 namespace PCL.Views.Shell;
 
-/// <summary>自绘标题栏：左侧 Logo 与四个主入口，二级页面显示返回键与标题，右侧为窗口按钮。 (macOS下会被<see cref="UseSystemCaptionButtons" />隐藏自绘按钮，变成系统原生红绿灯) Logo 模式、自定义文本与左右布局由配置与主题驱动，文本全部走本地化。</summary>
+/// <summary>
+/// 自绘标题栏：左侧 Logo 与四个主入口，二级页面显示返回键与标题，右侧为窗口按钮。 (macOS下会被
+/// <see cref="UseSystemCaptionButtons" />隐藏自绘按钮，变成系统原生红绿灯) Logo
+/// 模式、自定义文本与左右布局由配置与主题驱动，文本全部走本地化。
+/// </summary>
 public partial class TitleBar : UserControl
 {
     private const string TitleLayerAnimationKey = "TitleBar Title Layer";
 
     private const string InnerTitleAnimationKey = "TitleBar Inner Title";
 
-    private readonly Dictionary<MainTab, MyRadioButton> _tabButtons = [];
-
     private readonly double _defaultHeight;
+
+    private readonly Dictionary<MainTab, MyRadioButton> _tabButtons = [];
+    private readonly RadioButtonSelectionIndicator _tabSelectionIndicator;
 
     private bool _isExtended;
 
@@ -31,15 +38,17 @@ public partial class TitleBar : UserControl
     private double _leadingInset;
 
     private bool _updating;
+    private int _tabSelectionGeneration;
 
     public TitleBar()
     {
         InitializeComponent();
         _defaultHeight = PanTitle.Height;
+        _tabSelectionIndicator = new RadioButtonSelectionIndicator(
+            PanTitleTabs,
+            TabSelectionIndicator,
+            PanTitleSelect);
         BuildMainTabs();
-        PanTitleTabs.SizeChanged += (_, _) => UpdateTabSelectionIndicator(false);
-        Loaded += (_, _) => Dispatcher.UIThread.Post(() =>
-            UpdateTabSelectionIndicator(false));
         AddHandler(
             PointerPressedEvent,
             Root_OnPointerPressed,
@@ -52,11 +61,34 @@ public partial class TitleBar : UserControl
 
         ThemeService.ColorThemeChanged += _OnColorThemeChanged;
         ThemeService.ColorModeChanged += _OnColorModeChanged;
+        HiddenFeatureState.Changed += OnHiddenFeatureStateChanged;
         Unloaded += (_, _) =>
         {
+            HiddenFeatureState.Changed -= OnHiddenFeatureStateChanged;
             ThemeService.ColorThemeChanged -= _OnColorThemeChanged;
             ThemeService.ColorModeChanged -= _OnColorModeChanged;
         };
+    }
+
+    private void OnHiddenFeatureStateChanged()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(OnHiddenFeatureStateChanged);
+            return;
+        }
+
+        var previous = _tabButtons.FirstOrDefault(pair => pair.Value.Checked).Key;
+        BuildMainTabs();
+        if (MainTabDescriptor.Normalize(previous) != previous)
+        {
+            SetTabChecked(MainTab.Launch);
+            PageRouter.Navigate(MainTab.Launch);
+        }
+        else
+        {
+            SetTabChecked(previous);
+        }
     }
 
     private bool CanAnimateShell =>
@@ -83,6 +115,7 @@ public partial class TitleBar : UserControl
     }
 
     public event Action<MainTab>? TabSelected;
+    public event Action? TabSelecting;
 
     public event Action? BackRequested;
 
@@ -115,10 +148,12 @@ public partial class TitleBar : UserControl
             }
 
         ApplyLeftAlign(Config.Preference.TopBarLeftAlign, type);
+        TitleThemeGradient.Background = ThemeTitleBarBrushBuilder.Build();
     }
 
     public void UpdateState(PageNavigationState state)
     {
+        _tabSelectionGeneration++;
         _updating = true;
         try
         {
@@ -172,7 +207,9 @@ public partial class TitleBar : UserControl
 
     private void ApplyTitleLeftClamp()
     {
-        var available = PanTitleMain.ColumnDefinitions[0].ActualWidth - 30d - PanTitleLeft.Margin.Left;
+        var available = PanTitleMain.ColumnDefinitions[0].ActualWidth
+            - 30d
+            - PanTitleLeft.Margin.Left;
         PanTitleLeft.ColumnDefinitions[0].MaxWidth = available > 0d ? available : 0d;
     }
 
@@ -283,7 +320,10 @@ public partial class TitleBar : UserControl
         PanTitleTabs.Children.Clear();
         _tabButtons.Clear();
 
-        foreach (var descriptor in PageCatalog.MainTabs.OrderBy(tab => tab.Order))
+        var tabs = PageCatalog.MainTabs
+            .Where(tab => tab.IsVisible?.Invoke() ?? true)
+            .OrderBy(tab => tab.Order);
+        foreach (var descriptor in tabs)
         {
             var button = new MyRadioButton
             {
@@ -300,64 +340,38 @@ public partial class TitleBar : UserControl
             _tabButtons[descriptor.Id] = button;
             PanTitleTabs.Children.Add(button);
         }
-
-        SetTabChecked(MainTab.Launch);
     }
 
     private void SetTabChecked(MainTab tab)
     {
+        var target = MainTabDescriptor.Normalize(tab);
         foreach (var (id, button) in _tabButtons)
-            button.Checked = id == tab;
-        Dispatcher.UIThread.Post(() => UpdateTabSelectionIndicator(true));
+            button.Checked = id == target;
+        Dispatcher.UIThread.Post(_tabSelectionIndicator.Update);
     }
 
-    private void UpdateTabSelectionIndicator(bool animate)
-    {
-        var target = _tabButtons.FirstOrDefault(pair => pair.Value.Checked).Value;
-        if (target is null || target.Bounds.Width <= 0d)
-            return;
-
-        var point = target.TranslatePoint(default, PanTitleSelect);
-        if (point is null)
-            return;
-
-        TabSelectionIndicator.Width = target.Bounds.Width;
-        if (TabSelectionIndicator.RenderTransform is not TranslateTransform transform)
-        {
-            transform = new TranslateTransform();
-            TabSelectionIndicator.RenderTransform = transform;
-        }
-
-        var destination = point.Value.X;
-        var delta = destination - transform.X;
-        if (Math.Abs(delta) < 0.1d)
-        {
-            AnimationService.CancelAnimationByName("TitleBar Tab Indicator");
-            transform.X = destination;
-            return;
-        }
-
-        if (!animate || !CanAnimateShell || AnimationService.IsSuspended)
-        {
-            AnimationService.CancelAnimationByName("TitleBar Tab Indicator");
-            transform.X = destination;
-            return;
-        }
-
-        AnimationService.CancelAnimationByName("TitleBar Tab Indicator");
-        AnimationService.Run(
-            new TranslateXAnimation(
-                TabSelectionIndicator,
-                delta,
-                240,
-                ease: new FluentEaseInOut(EasePower.Middle)),
-            "TitleBar Tab Indicator");
-    }
-
-    private void Tab_OnCheck(MyRadioButton sender, bool raiseByMouse)
+    private async void Tab_OnCheck(MyRadioButton sender, bool raiseByMouse)
     {
         if (_updating || !raiseByMouse) return;
-        if (sender.CheckCommandParameter is MainTab tab)
+        if (sender.CheckCommandParameter is not MainTab tab) return;
+        var generation = ++_tabSelectionGeneration;
+        TabSelecting?.Invoke();
+        _tabSelectionIndicator.Update();
+        if (OperatingSystem.IsWindows()
+            && ElementComposition.GetElementVisual(TabSelectionIndicator) is { } visual)
+        {
+            try
+            {
+                await visual.Compositor.RequestCompositionBatchCommitAsync().Rendered
+                    .WaitAsync(TimeSpan.FromMilliseconds(200));
+            }
+            catch (TimeoutException)
+            {
+                // 最小化等情况下合成器可能不出帧；导航仍须完成。
+            }
+        }
+        if (generation == _tabSelectionGeneration && sender.Checked && IsLoaded
+            && TopLevel.GetTopLevel(this) is { IsHitTestVisible: true })
             TabSelected?.Invoke(tab);
     }
 

@@ -1,4 +1,4 @@
-<!-- Formatted by xaml-lang-formatter at 2026-10-19T02:38:04. -->
+﻿<!-- Formatted by xaml-lang-formatter at 2026-10-19T02:38:04. -->
 <ResourceDictionary
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -25,7 +25,8 @@
     <sys:String x:Key="Application.EnvironmentWarning.System32Bit">- Votre système est en 32 bits, ce qui n'est pas pris en charge par PCL CE ni par les versions récentes de Minecraft. Il est fortement recommandé de réinstaller un système 64 bits avant de jouer</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.TempFolder">- PCL CE est en cours d'exécution dans le dossier temporaire, veuillez extraire PCL CE de l'archive avant de l'utiliser, sinon cela pourrait entraîner la perte des sauvegardes de jeu ou des paramètres</sys:String>
     <sys:String x:Key="Application.EnvironmentWarning.Title">Avertissement d'environnement</sys:String>
-    <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- La version de Windows ne répond pas aux exigences recommandées, Windows 10 1809 ou version ultérieure est recommandé, il est conseillé d'envisager une mise à niveau de Windows</sys:String>
+    <sys:String x:Key="Application.EnvironmentWarning.WindowsVersion">- La version de Windows ne répond pas aux exigences recommandées, Windows 10 21H2 ou version ultérieure est recommandé, il est conseillé d'envisager une mise à niveau de Windows</sys:String>
+    <sys:String x:Key="Application.EnvironmentWarning.MacOsVersion">- La version de macOS ne répond pas aux exigences recommandées, macOS 15 Sequoia ou version ultérieure est recommandée, il est conseillé d'envisager une mise à niveau de macOS</sys:String>
     <sys:String x:Key="Application.InitializationError.Path">Chemin d'accès de PCL CE : {0}</sys:String>
     <sys:String x:Key="Application.InitializationError.PathUnavailable">Échec de la récupération</sys:String>
     <sys:String x:Key="Application.InitializationError.Title">Erreur d'initialisation de PCL CE</sys:String>
@@ -57,6 +58,7 @@
     <sys:String x:Key="Common.Status.Cancelled">Annulé !</sys:String>
     <sys:String x:Key="Common.Status.Failure">Échec :</sys:String>
     <sys:String x:Key="Common.Status.Success">Succès !</sys:String>
+    <sys:String x:Key="Common.Status.TaskSuccess">L’opération « {0} » s’est terminée avec succès !</sys:String>
 
     <!-- Common.Action -->
 
@@ -73,6 +75,7 @@
     <sys:String x:Key="Common.Action.GotIt">J'ai compris</sys:String>
     <sys:String x:Key="Common.Action.Initialize">Initialiser</sys:String>
     <sys:String x:Key="Common.Action.Install">Installer</sys:String>
+    <sys:String x:Key="Common.Action.Modify">Modifier</sys:String>
     <sys:String x:Key="Common.Action.Open">Ouvrir</sys:String>
     <sys:String x:Key="Common.Action.OpenFolder">Ouvrir le dossier</sys:String>
     <sys:String x:Key="Common.Action.Overwrite">Remplacer</sys:String>
@@ -208,18 +211,6 @@
     <sys:String x:Key="Crash.Report.Environment.ProfileName">Nom du profil: {0} (méthode de connexion: {1})</sys:String>
     <sys:String x:Key="Crash.Report.Environment.ProfileSection">- Informations sur le profil -</sys:String>
     <sys:String x:Key="Crash.Report.Environment.SelectedJava">VM Java sélectionnée: {0}</sys:String>
-
-    <!-- Crash.Report.JarInJarMod -->
-
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">Ces mods peuvent entrer en conflit avec leurs copies intégrées et provoquer des crashs:</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; intégré dans {2} ({3})</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">(Correspondance par ID de mod, peut contenir des faux positifs.)</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">Aucun</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== Mods potentiellement dupliqués (installés séparément et intégrés via Jar-in-Jar) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">Aucune information Jar-in-Jar trouvée</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Informations Jar-in-Jar (mods activés uniquement) ===</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">Répertoire: {0}</sys:String>
-    <sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== Liste des mods ===</sys:String>
 
     <!-- Crash.Suggestion -->
 
@@ -444,4 +435,13 @@
     <sys:String x:Key="Setup.Launch.Options.MsClientId.Verify.Failed">Échec de la vérification du Client ID : {0}</sys:String>
     <sys:String x:Key="Launch.Account.Profile.MsClientIdRequired.Message">Aucun Client ID (CID) de connexion Microsoft n'est configuré.&#xA;&#xA;Saisissez votre CID dans « Paramètres → Lancement → Client ID de connexion Microsoft » avant de créer ou d'utiliser un profil Microsoft.</sys:String>
     <sys:String x:Key="Launch.Account.Profile.MsClientIdRequired.Title">Client ID non configuré</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.DuplicateDescription">Ces mods peuvent entrer en conflit avec leurs copies intégrées et provoquer des crashs:</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.DuplicateEntry">{0} [{1}] &lt;-&gt; intégré dans {2} ({3})</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.DuplicateHeuristic">(Correspondance par ID de mod, peut contenir des faux positifs.)</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.DuplicateNone">Aucun</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.DuplicateSection">=== Mods potentiellement dupliqués (installés séparément et intégrés via Jar-in-Jar) ===</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.JarInJarNone">Aucune information Jar-in-Jar trouvée</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.JarInJarSection">=== Informations Jar-in-Jar (mods activés uniquement) ===</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.ModListDirectory">Répertoire: {0}</sys:String>
+<sys:String x:Key="Crash.Report.JarInJarMod.ModListSection">=== Liste des mods ===</sys:String>
 </ResourceDictionary>

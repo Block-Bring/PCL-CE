@@ -274,7 +274,7 @@ internal static class LoaderSpecialInstall
             ? Directory
                 .GetDirectories(versionRoot)
                 .Select(Path.GetFileName)
-                .Where(name => name is not null)
+                .OfType<string>()
                 .ToHashSet(StringComparer.OrdinalIgnoreCase)
             : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -315,7 +315,9 @@ internal static class LoaderSpecialInstall
         string target,
         Version javaVersion)
     {
-        var useWrapper = ApplicationRuntime.Current.Platform.Java.SupportsJavaw
+        var supportsWrapper =
+            ApplicationRuntime.Current.Platform.Java.SupportsJavaLaunchWrapper;
+        var useWrapper = supportsWrapper
             && LauncherCommon.IsUtf8CodePage()
             && !Config.Launch.DisableJlw;
         while (true)
@@ -326,7 +328,7 @@ internal static class LoaderSpecialInstall
             }
             catch (Exception ex) when (ex is not CancelledException)
             {
-                if (useWrapper)
+                if (useWrapper || !supportsWrapper)
                     throw new Exception(
                         Lang.Text("Minecraft.Download.Error.OptiFineInstallerRunFailed"),
                         ex);
@@ -378,13 +380,24 @@ internal static class LoaderSpecialInstall
             "OptiFine",
             Path.Combine(baseHome, "optifine-install.log"),
             20);
-        if (lines.Any(line =>
-                line.Contains("Exception", StringComparison.OrdinalIgnoreCase)
-                || line.TrimStart().StartsWith("at ", StringComparison.Ordinal)))
+        if (lines.Any(IsInstallerExceptionLine))
             throw new Exception(
                 Lang.Text(
                     "Minecraft.Download.Error.InstallerFailedLastLine",
                     GetLastLines(lines)));
+    }
+
+    private static bool IsInstallerExceptionLine(string line)
+    {
+        if (line.Contains("Exception", StringComparison.OrdinalIgnoreCase))
+        {
+            var trimmed = line.TrimStart();
+            return !trimmed.StartsWith("Same:", StringComparison.Ordinal)
+                && !trimmed.StartsWith("Source:", StringComparison.Ordinal)
+                && !trimmed.StartsWith("Dest:", StringComparison.Ordinal);
+        }
+
+        return line.TrimStart().StartsWith("at ", StringComparison.Ordinal);
     }
 
     private static List<string> GetOptiFineDownloadSources(
@@ -647,7 +660,6 @@ internal static class LoaderSpecialInstall
         lock (JavaRuntime.JavaLock)
         {
             var java = JavaRuntime.JavaSelect(
-                Lang.Text("Minecraft.Download.Error.InstallationCanceled"),
                 javaVersion,
                 enforceVersionRange: enforceVersionRange);
             if (java is not null)
@@ -675,7 +687,6 @@ internal static class LoaderSpecialInstall
             if (task.State == LoadState.Aborted)
                 throw new CancelledException();
             java = JavaRuntime.JavaSelect(
-                Lang.Text("Minecraft.Download.Error.InstallationCanceled"),
                 javaVersion,
                 enforceVersionRange: enforceVersionRange);
             return java

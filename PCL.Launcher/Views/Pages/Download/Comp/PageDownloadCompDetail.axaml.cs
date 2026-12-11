@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using PCL.Core.App;
 using PCL.Core.App.Localization;
 using PCL.Core.IO;
@@ -24,6 +25,8 @@ public partial class PageDownloadCompDetail : MyPageRight
 {
     private const string FileListAnimationKey = "CompDetail FileList Refresh";
 
+    private readonly RadioButtonSelectionIndicator _instanceFilterIndicator;
+    private readonly RadioButtonSelectionIndicator _modLoaderFilterIndicator;
     private MyCompItem? _compItem;
 
     /// <summary>资源下载页「按实例」筛选选中的实例；非空时保存直接使用该实例，跳过选择存放位置。</summary>
@@ -33,6 +36,10 @@ public partial class PageDownloadCompDetail : MyPageRight
     public PageDownloadCompDetail()
     {
         InitializeComponent();
+        _instanceFilterIndicator = new RadioButtonSelectionIndicator(
+            PanInstanceFilter, InstanceFilterIndicator, PanInstanceFilterSelect);
+        _modLoaderFilterIndicator = new RadioButtonSelectionIndicator(
+            PanModLoaderFilter, ModLoaderFilterIndicator, PanModLoaderFilterSelect);
         PanScroll = PanBack;
         ShowAlwaysWhileLoading = false;
         PageLoaderInit(
@@ -243,7 +250,7 @@ public partial class PageDownloadCompDetail : MyPageRight
             CardFilter.IsVisible = ViewModel.FilterVisible;
             PanInstanceFilter.Children.Clear();
             PanModLoaderFilter.Children.Clear();
-            PanModLoaderFilter.IsVisible = false;
+            PanModLoaderFilterSelect.IsVisible = false;
             if (!ViewModel.FilterVisible)
                 return;
 
@@ -254,14 +261,15 @@ public partial class PageDownloadCompDetail : MyPageRight
                     CreateFilterChip(
                         "InstanceFilter",
                         option,
-                        selected => ViewModel.SelectInstanceFilterCommand.Execute(selected)));
+                        selected => ViewModel.SelectInstanceFilterCommand.Execute(selected),
+                        _instanceFilterIndicator));
 
-            PanModLoaderFilter.IsVisible = ViewModel is
+            PanModLoaderFilterSelect.IsVisible = ViewModel is
             {
                 TargetType: Comp.CompType.Mod,
                 ModLoaderFilterOptions.Count: > 0
             };
-            if (!PanModLoaderFilter.IsVisible)
+            if (!PanModLoaderFilterSelect.IsVisible)
                 return;
 
             foreach (var chip in ViewModel.ModLoaderFilterLabelChips)
@@ -271,7 +279,8 @@ public partial class PageDownloadCompDetail : MyPageRight
                     CreateFilterChip(
                         "ModLoaderFilter",
                         option,
-                        selected => ViewModel.SelectModLoaderFilterCommand.Execute(selected)));
+                        selected => ViewModel.SelectModLoaderFilterCommand.Execute(selected),
+                        _modLoaderFilterIndicator));
         }
         catch (Exception ex)
         {
@@ -297,12 +306,14 @@ public partial class PageDownloadCompDetail : MyPageRight
     private static MyRadioButton CreateFilterChip(
         string groupName,
         CompFilterOption option,
-        Action<CompFilterOption> onChecked)
+        Action<CompFilterOption> onChecked,
+        RadioButtonSelectionIndicator indicator)
     {
         var chip = new MyRadioButton
         {
             GroupName = groupName,
             ColorType = MyRadioButton.ColorState.Highlight,
+            UseExternalSelectionIndicator = true,
             Checked = option.IsSelected,
             Margin = new Thickness(2d, 0d, 2d, 4d)
         };
@@ -310,7 +321,11 @@ public partial class PageDownloadCompDetail : MyPageRight
             chip,
             MyRadioButton.TextProperty,
             () => option.Text);
-        chip.Check += (_, _) => onChecked(option);
+        chip.Check += (_, _) =>
+        {
+            onChecked(option);
+            Dispatcher.UIThread.Post(indicator.Update, DispatcherPriority.Loaded);
+        };
         return chip;
     }
 
@@ -791,8 +806,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
 
         return InstanceList
-            .mcInstanceList.Values
-            .SelectMany(instances => instances)
+            .Instances
             .FirstOrDefault(instance => IsFileSuitableForInstance(instance, file, allowedLoaders));
     }
 
@@ -833,8 +847,7 @@ public partial class PageDownloadCompDetail : MyPageRight
         }
 
         var suitableFolders = InstanceList
-            .mcInstanceList.Values
-            .SelectMany(instances => instances)
+            .Instances
             .Where(instance => IsFileSuitableForInstance(instance, file, allowedLoaders))
             .Select(instance => new DirectoryInfo(Path.Combine(instance.PathIndie, subFolder)))
             .ToList();
@@ -899,11 +912,7 @@ public partial class PageDownloadCompDetail : MyPageRight
             var instances = new List<McInstance>();
             if (InstanceList.McMcInstanceSelected is { } current)
                 instances.Add(current);
-            instances.AddRange(
-                InstanceList
-                    .mcInstanceList.Values
-                    .SelectMany(list => list)
-                    .Where(instance => instance is not null));
+            instances.AddRange(InstanceList.Instances);
             var normalizedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir));
             foreach (var instance in instances.Distinct())
             {

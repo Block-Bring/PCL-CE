@@ -9,7 +9,7 @@ using PCL.Views.Pages.Launch;
 
 namespace PCL;
 
-/// <summary>微软登录页面的视图模型：设备码登录状态与登录命令。</summary>
+/// <summary>微软登录页面的视图模型：登录状态与登录命令（授权代码流或设备代码流）。</summary>
 public partial class PageLoginMsViewModel : ViewModelBase
 {
     private bool _hasLoginProgress;
@@ -77,41 +77,33 @@ public partial class PageLoginMsViewModel : ViewModelBase
         var loginSucceeded = false;
         try
         {
-            await Task.Run(() =>
+            void OnProgress(double value, double _) =>
+                LauncherCommon.RunInUi(() => UpdateLoginProgress(value));
+
+            try
             {
+                ProfileService.Select(null);
+                GameLaunch.mcLoginMsLoader.ProgressChanged += OnProgress;
                 try
                 {
-                    ProfileService.Select(null);
-                    GameLaunch.mcLoginMsLoader.Start(
-                        LaunchLoginHelper.GetLoginData(GameLaunch.McLoginType.Ms),
-                        true);
-                    while (GameLaunch.mcLoginMsLoader.State == LoadState.Loading)
-                    {
-                        var progress = GameLaunch.mcLoginMsLoader.Progress;
-                        LauncherCommon.RunInUi(() => UpdateLoginProgress(progress));
-                        Thread.Sleep(50);
-                    }
-
-                    if (GameLaunch.mcLoginMsLoader.State == LoadState.Finished)
-                    {
-                        loginSucceeded = true;
-                        return;
-                    }
-
-                    if (GameLaunch.mcLoginMsLoader.State == LoadState.Aborted)
-                        throw new ThreadInterruptedException();
-                    if (GameLaunch.mcLoginMsLoader.Error is null)
-                        throw new InvalidOperationException(
-                            Lang.Text("Launch.Account.Microsoft.Error.Unknown"));
-                    throw GameLaunch.mcLoginMsLoader.Error;
+                    await GameLaunch.mcLoginMsLoader
+                        .WaitForExitAsync(
+                            LaunchLoginHelper.GetLoginData(GameLaunch.McLoginType.Ms),
+                            isForceRestart: true);
+                    loginSucceeded = true;
                 }
                 finally
                 {
-                    ProfileService.IsCreatingProfile = false;
+                    GameLaunch.mcLoginMsLoader.ProgressChanged -= OnProgress;
                 }
-            });
+            }
+            finally
+            {
+                ProfileService.IsCreatingProfile = false;
+            }
         }
-        catch (ThreadInterruptedException)
+        catch (Exception ex) when (ex is ThreadInterruptedException
+            || (ex is OperationCanceledException && ex is not TaskCanceledException))
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);
@@ -121,18 +113,9 @@ public partial class PageLoginMsViewModel : ViewModelBase
         {
             if (!loginSucceeded && previousProfile is not null)
                 ProfileService.Select(previousProfile);
-            if (ex.Message == "$$")
-            {
-            }
-            else if (ex.Message.StartsWith('$'))
-            {
-                HintService.Show(
-                    Hints.Error(
-                        Lang.Text(
-                            "Launch.Account.Microsoft.LoginFailed.WithDetail",
-                            ex.Message.TrimStart('$'))));
-            }
-            else if (ex is AuthenticationException && ex.Message.Contains("SSL/TLS"))
+            if (ex is CancelledException or UserAlreadyNotifiedException)
+                return;
+            if (ex is AuthenticationException && ex.Message.Contains("SSL/TLS"))
             {
                 LauncherCommon.Log(
                     ex,

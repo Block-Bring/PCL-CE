@@ -84,7 +84,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.PageIds == value) return;
             ViewModel.PageIds = value;
-            if (IsInitialized) ApplyPageIdsUi();
+            if (IsPageInitialized) ApplyPageIdsUi();
         }
     }
 
@@ -99,7 +99,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.SupportCurseForge == value) return;
             ViewModel.SupportCurseForge = value;
-            if (IsInitialized) ApplySourceVisibility();
+            if (IsPageInitialized) ApplySourceVisibility();
         }
     }
 
@@ -110,7 +110,7 @@ public partial class PageComp : UserControl
         {
             if (ViewModel.SupportModrinth == value) return;
             ViewModel.SupportModrinth = value;
-            if (IsInitialized) ApplySourceVisibility();
+            if (IsPageInitialized) ApplySourceVisibility();
         }
     }
 
@@ -126,7 +126,7 @@ public partial class PageComp : UserControl
 
     internal Loading.LoaderBase PageLoader => ViewModel.Loader!;
 
-    internal bool IsInitialized { get; private set; }
+    internal bool IsPageInitialized { get; private set; }
 
     public string? SelectedGameVersion => ViewModel.SelectedGameVersion;
 
@@ -142,7 +142,7 @@ public partial class PageComp : UserControl
                 tag.TextKey,
                 tag.Tag,
                 tag.IsIndented)));
-        if (IsInitialized) ApplyCategoryTags();
+        if (IsPageInitialized) ApplyCategoryTags();
     }
 
     public void ApplySearchContext(string? gameVersion, Comp.CompLoaderType modLoader)
@@ -151,7 +151,7 @@ public partial class PageComp : UserControl
         ComboSearchVersionMode.SelectedIndex = 0;
         UpdateFilterControlVisibility();
         ViewModel.ApplySearchContext(gameVersion, modLoader);
-        if (!IsInitialized) return;
+        if (!IsPageInitialized) return;
         TextSearchVersion.Text = ViewModel.SearchVersionText;
         TextSearchVersion.SelectedIndex = string.IsNullOrEmpty(ViewModel.SearchVersionText)
             ? -1
@@ -198,8 +198,8 @@ public partial class PageComp : UserControl
             }
         }
 
-        if (IsInitialized) return;
-        IsInitialized = true;
+        if (IsPageInitialized) return;
+        IsPageInitialized = true;
 
         ApplyPageIdsUi();
         ApplyCategoryTags();
@@ -313,8 +313,7 @@ public partial class PageComp : UserControl
         var previous = keepSelection
             ? (ComboSearchInstance.SelectedItem as MyComboBoxItem)?.Tag as McInstance
             : null;
-        var instances = InstanceList.mcInstanceList.Values
-            .SelectMany(list => list)
+        var instances = InstanceList.Instances
             .Where(instance => instance is not null && instance.state != McInstanceState.Error)
             .OrderBy(instance => instance.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

@@ -1,11 +1,16 @@
 using Microsoft.Extensions.DependencyInjection;
+using PCL.Core.App;
 using PCL.Views.Pages.Download;
+using PCL.Views.Shell;
 using static PCL.Navigation.PageDescriptorFactory;
 
 namespace PCL.Navigation.Catalog;
 
 public sealed class DownloadPageModule : IPageModule
 {
+    private static bool InstallVisible() =>
+        HiddenFeatureState.ForceShow || !Config.Preference.Hide.DownloadInstall;
+
     private static SubPageDescriptor[] DownloadSubPages { get; } =
     [
         Sub(
@@ -95,7 +100,7 @@ public sealed class DownloadPageModule : IPageModule
             "install",
             8,
             (sp, _) => ActivatorUtilities.CreateInstance<PageDownloadClient>(sp),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadOptiFine,
@@ -107,7 +112,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.OptiFine),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadForge,
@@ -119,7 +124,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.Forge),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadNeoForge,
@@ -131,7 +136,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.NeoForge),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadCleanroom,
@@ -143,7 +148,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.Cleanroom),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadFabric,
@@ -155,7 +160,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.Fabric),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadLegacyFabric,
@@ -167,7 +172,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.LegacyFabric),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadLabyMod,
@@ -179,7 +184,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.LabyMod),
-            refresh: true),
+            visible: InstallVisible, refresh: true),
         Sub(
             PageIds.Download,
             SubPageIds.DownloadLiteLoader,
@@ -191,7 +196,7 @@ public sealed class DownloadPageModule : IPageModule
                 ActivatorUtilities.CreateInstance<PageDownloadLoaderPage>(
                     sp,
                     DownloadLoaderKind.LiteLoader),
-            refresh: true)
+            visible: InstallVisible, refresh: true)
     ];
 
     public IReadOnlyList<PageDescriptor> Pages { get; } =
@@ -221,5 +226,9 @@ public sealed class DownloadPageModule : IPageModule
             "lucide/download",
             1,
             0.9d)
+        {
+            IsVisible = () => HiddenFeatureState.ForceShow
+                || !Config.Preference.Hide.PageDownload
+        }
     ];
 }

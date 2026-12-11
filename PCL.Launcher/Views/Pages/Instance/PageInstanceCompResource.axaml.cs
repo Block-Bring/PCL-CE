@@ -37,6 +37,7 @@ public partial class PageInstanceCompResource
 
     private readonly DispatcherTimer _searchTimer;
     private readonly ResourceSwipeSelector _swipeSelector;
+    private readonly RadioButtonSelectionIndicator _filterSelectionIndicator;
 
     private string _currentFolderPath = string.Empty;
     private bool _isBuilding;
@@ -51,6 +52,10 @@ public partial class PageInstanceCompResource
     {
         _compType = compType;
         InitializeComponent();
+        _filterSelectionIndicator = new RadioButtonSelectionIndicator(
+            PanFilter,
+            FilterSelectionIndicator,
+            PanFilterSelect);
         DataContext = ViewModel;
         PanScroll = PanBack;
         SearchBox.SetLocalizedValue(MySearchBox.HintTextProperty, "Instance.Resource.Search.Hint");
@@ -147,7 +152,7 @@ public partial class PageInstanceCompResource
             HiddenFeatureState.ForceShow || !Config.Preference.Hide.PageDownload;
         BtnManageDownload.IsVisible &= ViewModel.ShowManageDownload;
         BtnHintDownload.IsVisible = ViewModel.ShowHintDownload;
-        BtnManageSelectAll.Click += (_, _) => ToggleSelectAll();
+        BtnManageSelectAll.Click += (_, _) => UpdateSelection(ViewModel.ToggleSelectAll);
         BtnManageInfoExport.Click += (_, _) => _ = ExportInfoAsync();
         BtnManageRename.Click += (_, _) => _ = RenameWithChineseAsync();
         BtnManageJarInJar.Click += (_, _) => PageRouter.Navigate(
@@ -179,6 +184,7 @@ public partial class PageInstanceCompResource
                 if (sender.Tag is string tag && int.TryParse(tag, out var index))
                     ViewModel.ApplyFilter(index);
                 BuildList();
+                Dispatcher.UIThread.Post(_filterSelectionIndicator.Update, DispatcherPriority.Loaded);
             };
         BtnSort.Click += (_, _) => ShowSortMenu();
 
@@ -188,11 +194,7 @@ public partial class PageInstanceCompResource
         PanSelect.FavoritesButton.Click += (_, _) => ShowFavoritesMenu();
         PanSelect.ShareButton.Click += (_, _) => ShareSelected();
         PanSelect.DeleteButton.Click += (_, _) => DeleteSelected();
-        PanSelect.CancelButton.Click += (_, _) =>
-        {
-            ViewModel.ClearSelection();
-            RefreshSelectionUi();
-        };
+        PanSelect.CancelButton.Click += (_, _) => UpdateSelection(ViewModel.ClearSelection);
 
         AddHandler(
             KeyDownEvent,
@@ -203,8 +205,7 @@ public partial class PageInstanceCompResource
                     return;
                 if (SearchBox.IsKeyboardFocusWithin && !string.IsNullOrEmpty(SearchBox.Text))
                     return;
-                ViewModel.SetAllSelected(true);
-                RefreshSelectionUi();
+                UpdateSelection(() => ViewModel.SetAllSelected(true));
                 e.Handled = true;
             },
             RoutingStrategies.Tunnel);
@@ -258,7 +259,7 @@ public partial class PageInstanceCompResource
     public override void OnNavigatedFrom()
     {
         _searchTimer.Stop();
-        _swipeSelector.Cancel();
+        UpdateSelection(ViewModel.ClearSelection);
     }
 
     public void Refresh()
@@ -521,7 +522,6 @@ public partial class PageInstanceCompResource
             page.ViewModel.SetCurrentFolder(string.Empty);
             page.ViewModel.ClearSelection();
             page.ReloadList();
-            HintService.Show(Hints.Info(Lang.Text("Instance.Left.Refreshing"), false));
         }
     }
 
@@ -692,6 +692,8 @@ public partial class PageInstanceCompResource
 
         item.CheckedChanged += (_, value) =>
         {
+            if (ViewModel.IsSelected(entry) == value)
+                return;
             ViewModel.SetSelected(entry, value);
             RefreshSelectBar();
         };
@@ -808,19 +810,13 @@ public partial class PageInstanceCompResource
         PanSelect.UpdateSelection(
             true,
             ViewModel.SelectedPaths.Count,
-            ViewModel.SelectedText,
-            !PanSelect.IsSwipeActive);
+            ViewModel.SelectedText);
     }
 
-    private void ToggleSelectAll()
+    private void UpdateSelection(Action update)
     {
-        ViewModel.ToggleSelectAll();
-        RefreshSelectionUi();
-    }
-
-    /// <summary>只同步已实例化的列表项与选择栏，选择变化不重建列表。</summary>
-    private void RefreshSelectionUi()
-    {
+        _swipeSelector.Cancel();
+        update();
         foreach (var child in PanList.Children)
             if (child is MyVirtualizingElement { RealControl: MyLocalModItem item })
                 item.SetChecked(ViewModel.IsSelected(item.Entry), false);
@@ -896,6 +892,19 @@ public partial class PageInstanceCompResource
     }
 
     private async void ShowEntryInfo(LocalComp.LocalCompFile entry)
+    {
+        try
+        {
+            await ShowEntryInfoCoreAsync(entry);
+        }
+        catch (Exception ex)
+        {
+            LauncherCommon.Log(ex, "显示条目信息失败", LauncherLogLevel.Feedback,
+                userSummary: Lang.Text("Instance.Resource.Item.Info.FailedTitle"));
+        }
+    }
+
+    private async Task ShowEntryInfoCoreAsync(LocalComp.LocalCompFile entry)
     {
         if (entry.State == LocalComp.LocalCompFile.LocalFileStatus.Unavailable)
         {

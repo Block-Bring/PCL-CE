@@ -54,30 +54,31 @@
                                        ToolTip.Tip="{loc:Loc Setup.Misc.System.Telemetry.ToolTip}" />
                     </Grid>
 
-                    <Grid Grid.Row="6"
-                          Grid.ColumnSpan="2"
-                          RowDefinitions="35"
-                          ColumnDefinitions="Auto,Auto,Auto,Auto">
+                    <WrapPanel Grid.Row="6"
+                               Grid.ColumnSpan="2"
+                               ItemHeight="45">
                         <ui:MyButton x:Name="BtnSystemSettingExp"
-                                     Grid.Column="0"
                                      MinWidth="140"
-                                     Margin="0,0,20,0"
+                                     Margin="0,0,20,10"
                                      Padding="13,0"
                                      Text="{loc:Loc Setup.Misc.System.ExportSettings}" />
                         <ui:MyButton x:Name="BtnSystemSettingImp"
-                                     Grid.Column="1"
                                      MinWidth="140"
-                                     Margin="0,0,20,0"
+                                     Margin="0,0,20,10"
                                      Padding="13,0"
                                      Text="{loc:Loc Setup.Misc.System.ImportSettings}" />
                         <ui:MyButton x:Name="BtnSystemStopUsingPclCe"
-                                     Grid.Column="2"
                                      MinWidth="140"
-                                     Margin="0,0,20,0"
+                                     Margin="0,0,20,10"
                                      Padding="13,0"
                                      ColorType="Red"
                                      Text="{loc:Loc Setup.Misc.System.StopUsingPclCe}" />
-                    </Grid>
+                        <ui:MyButton x:Name="BtnSystemResetHints"
+                                     MinWidth="140"
+                                     Margin="0,0,0,10"
+                                     Padding="13,0"
+                                     Text="{loc:Loc Setup.Misc.System.ResetHints}" />
+                    </WrapPanel>
                 </Grid>
             </ui:MyCard>
 
@@ -154,7 +155,7 @@
                         <ui:MyButton x:Name="BtnApplyHttpProxy"
                                      Grid.Row="4"
                                      Grid.Column="4"
-                                     TextPadding="3"
+                                     Padding="13,0"
                                      Text="{loc:Loc Setup.Misc.Network.Proxy.Apply}" />
                     </Grid>
                 </Grid>
@@ -176,7 +177,9 @@
                                      Grid.Column="1"
                                      MaxValue="30" />
                     </Grid>
-                    <Grid Height="28"
+                    <Grid x:Name="PanDebugLinuxProtocol"
+                          IsVisible="{x:Static vm:PlatformStartup.IsLinux}"
+                          Height="28"
                           Margin="0,0,0,10"
                           ColumnDefinitions="Auto,*">
                         <TextBlock VerticalAlignment="Center"
@@ -184,8 +187,7 @@
                                    Text="{loc:Loc Setup.Misc.Debug.LinuxProtocol}" />
                         <ui:MyComboBox x:Name="ComboDebugLinuxProtocol"
                                        Grid.Column="1"
-                                       HorizontalAlignment="Stretch"
-                                       ToolTip.Tip="{loc:Loc Setup.Misc.Debug.LinuxProtocol.ToolTip}">
+                                       HorizontalAlignment="Stretch">
                             <ui:MyComboBoxItem x:Name="ComboDebugLinuxProtocolAuto"
                                                Content="{loc:Loc Setup.Misc.Debug.LinuxProtocol.Auto}"
                                                Tag="0"
