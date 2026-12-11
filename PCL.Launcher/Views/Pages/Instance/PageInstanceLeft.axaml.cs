@@ -100,6 +100,7 @@ public partial class PageInstanceLeft : MyPageLeft, IRefreshable
         {
             Type = MyListItem.CheckType.RadioBox,
             IsScaleAnimationEnabled = false,
+            IsElasticCheckAnimationEnabled = true,
             MinPaddingRight = 35,
             Height = 36,
             VerticalAlignment = VerticalAlignment.Top,

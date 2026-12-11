@@ -99,6 +99,7 @@ public static class PageNavigationListBuilder
                 {
                     Type = MyListItem.CheckType.RadioBox,
                     IsScaleAnimationEnabled = false,
+                    IsElasticCheckAnimationEnabled = true,
                     MinPaddingRight = 35,
                     Height = 36d,
                     VerticalAlignment = VerticalAlignment.Top,

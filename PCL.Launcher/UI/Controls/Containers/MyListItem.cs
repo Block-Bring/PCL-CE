@@ -139,6 +139,9 @@ public partial class MyListItem : Grid, IMyRadio
     public static readonly StyledProperty<bool> IsScaleAnimationEnabledProperty =
         AvaloniaProperty.Register<MyListItem, bool>(nameof(IsScaleAnimationEnabled), true);
 
+    public static readonly StyledProperty<bool> IsElasticCheckAnimationEnabledProperty =
+        AvaloniaProperty.Register<MyListItem, bool>(nameof(IsElasticCheckAnimationEnabled));
+
     public static readonly StyledProperty<int> PaddingLeftProperty =
         AvaloniaProperty.Register<MyListItem, int>(nameof(PaddingLeft));
 
@@ -253,6 +256,13 @@ public partial class MyListItem : Grid, IMyRadio
     {
         get => GetValue(IsScaleAnimationEnabledProperty);
         set => SetValue(IsScaleAnimationEnabledProperty, value);
+    }
+
+    /// <summary>选中指示条在项之间切换时使用压缩成点、滑行再弹性拉长的形变动画。</summary>
+    public bool IsElasticCheckAnimationEnabled
+    {
+        get => GetValue(IsElasticCheckAnimationEnabledProperty);
+        set => SetValue(IsElasticCheckAnimationEnabledProperty, value);
     }
 
     /// <summary>左侧缩进。</summary>
@@ -994,6 +1004,19 @@ public partial class MyListItem : Grid, IMyRadio
         RefreshCheckedVisual(rawValue, false);
     }
 
+    /// <summary>弹性模式下由新选中项的指示条接管动画，旧项立刻隐藏以免两条并存。</summary>
+    private void Uncheck(MyListItem control)
+    {
+        if (!IsElasticCheckAnimationEnabled)
+        {
+            control.Checked = false;
+            return;
+        }
+
+        control.SetCheckedValue(false);
+        control.RefreshCheckedVisual(false, false);
+    }
+
     private void SetCheckedValue(bool value)
     {
         _isSettingChecked = true;
@@ -1038,7 +1061,7 @@ public partial class MyListItem : Grid, IMyRadio
                 {
                     foreach (var control in radioBoxList.Where(control =>
                                  control.Checked && !ReferenceEquals(control, this)))
-                        control.Checked = false;
+                        Uncheck(control);
                     break;
                 }
 
@@ -1047,7 +1070,7 @@ public partial class MyListItem : Grid, IMyRadio
                     var firstChecked = false;
                     foreach (var control in radioBoxList.Where(control => control.Checked))
                         if (firstChecked)
-                            control.Checked = false;
+                            Uncheck(control);
                         else
                             firstChecked = true;
                     break;
@@ -1093,23 +1116,33 @@ public partial class MyListItem : Grid, IMyRadio
                 check.Opacity = 1d;
                 var offset = sourcePoint.Value.Y
                     + (source.Bounds.Height - Bounds.Height) * 0.5d;
-                check.RenderTransform = new TranslateTransform(0d, offset);
                 AnimationService.CancelAnimationByName(animationKey);
-                AnimationService.Run(
-                    new List<IAnimation>
-                    {
-                        new TranslateYAnimation(
-                            check,
-                            -offset,
-                            240,
-                            ease: new FluentEaseInOut(EasePower.Middle)),
-                        new ColorAnimation(
-                            this,
-                            ForegroundProperty,
-                            CheckedForegroundKey,
-                            200)
-                    },
-                    animationKey);
+                if (IsElasticCheckAnimationEnabled)
+                {
+                    var translate = new TranslateTransform(0d, offset);
+                    check.RenderTransform = translate;
+                    RunElasticCheckAnimation(check, translate, offset, animationKey);
+                }
+                else
+                {
+                    check.RenderTransform = new TranslateTransform(0d, offset);
+                    AnimationService.Run(
+                        new List<IAnimation>
+                        {
+                            new TranslateYAnimation(
+                                check,
+                                -offset,
+                                240,
+                                ease: new FluentEaseInOut(EasePower.Middle)),
+                            new ColorAnimation(
+                                this,
+                                ForegroundProperty,
+                                CheckedForegroundKey,
+                                200)
+                        },
+                        animationKey);
+                }
+
                 ApplyCheckedForeground();
                 return;
             }
@@ -1143,6 +1176,7 @@ public partial class MyListItem : Grid, IMyRadio
             }
             else
             {
+                check.Height = customHeight;
                 var scale = ContainerAnimation.EnsureScale(check);
                 animations.Add(
                     new DoubleAnimation(
@@ -1171,6 +1205,88 @@ public partial class MyListItem : Grid, IMyRadio
     }
 
     private string CheckedForegroundKey => IsCompact ? "ColorBrush3" : "ColorBrush2";
+
+    /// <summary>球带动条运动，条的长度由球的速度决定：冲得快就被拉长，减速就追回来。</summary>
+    private void RunElasticCheckAnimation(
+        Border check,
+        TranslateTransform translate,
+        double sourceOffset,
+        string animationKey)
+    {
+        const double fullHeight = 20d;
+        const double dotHeight = 5d;
+        const double maxLength = 40d;
+        const double compressEnd = 0.08d;
+        const double lagShare = 0.18d;
+        const double lagFadeOut = 0.2d;
+        var direction = sourceOffset < 0d ? 1d : -1d;
+        var headStart = sourceOffset - direction * fullHeight * 0.5d;
+        var tailStart = sourceOffset + direction * fullHeight * 0.5d;
+        var headDot = tailStart - direction * dotHeight;
+        var headEnd = direction * fullHeight * 0.5d;
+        var compressEase = new FluentEaseOut(EasePower.Weak);
+        var glideEase = new FluentEaseOut(EasePower.Middle);
+        var progress = 0d;
+
+        double HeadAt(double p)
+        {
+            if (p <= compressEnd)
+                return headStart + (headDot - headStart) * compressEase.Ease(
+                    Math.Clamp(p / compressEnd, 0d, 1d));
+            return headDot + (headEnd - headDot) * glideEase.Ease(
+                Math.Clamp((p - compressEnd) / (1d - compressEnd), 0d, 1d));
+        }
+
+        AnimationService.Run(
+            new List<IAnimation>
+            {
+                new DoubleAnimation(
+                    delta =>
+                    {
+                        progress = Math.Clamp(progress + delta, 0d, 1d);
+                        var head = HeadAt(progress);
+                        double tail;
+                        if (progress < compressEnd)
+                        {
+                            tail = tailStart;
+                        }
+                        else
+                        {
+                            var lag = lagShare * Math.Clamp(
+                                (1d - progress) / lagFadeOut, 0d, 1d);
+                            tail = HeadAt(Math.Max(compressEnd, progress - lag))
+                                   - direction * fullHeight;
+                            var startLimit = tailStart;
+                            var lengthLimit = head - direction * maxLength;
+                            tail = direction > 0d
+                                ? Math.Max(tail, Math.Max(startLimit, lengthLimit))
+                                : Math.Min(tail, Math.Min(startLimit, lengthLimit));
+                        }
+
+                        var top = Math.Min(head, tail);
+                        var bottom = Math.Max(head, tail);
+                        check.Height = bottom - top;
+                        translate.Y = (top + bottom) * 0.5d;
+                    },
+                    1d,
+                    360,
+                    ease: new LinearEasing()),
+                new ColorAnimation(
+                    this,
+                    ForegroundProperty,
+                    CheckedForegroundKey,
+                    200),
+                new ActionAnimation(
+                    () =>
+                    {
+                        check.Height = fullHeight;
+                        translate.Y = 0d;
+                        check.RenderTransform = null;
+                    },
+                    true)
+            },
+            animationKey);
+    }
 
     private void ApplyCheckedForeground()
     {
