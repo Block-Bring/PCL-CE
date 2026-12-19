@@ -8,8 +8,6 @@ namespace PCL;
 
 public static partial class GameLaunch
 {
-    public const string MesaLoaderWindowsVersion = "26.0.4";
-
     public const string LaunchStageLoginId = "Launch:Login";
     public const string LaunchStageGetJavaId = "Launch:GetJava";
     public const string LaunchStageCompleteFilesId = "Launch:CompleteFiles";
@@ -287,6 +285,7 @@ public static partial class GameLaunch
         LaunchUi.ShowLaunchingPage();
         _RunLaunchPrecheck();
 
+        GameRendererLaunch.BeginLaunch(InstanceList.McMcInstanceSelected);
         try
         {
             var skipClientDownloads = RestrictedFeatures.IsRestricted;
@@ -313,6 +312,10 @@ public static partial class GameLaunch
         {
             _LogLaunchFailure(ex);
             throw;
+        }
+        finally
+        {
+            GameRendererLaunch.EndLaunch();
         }
     }
 
