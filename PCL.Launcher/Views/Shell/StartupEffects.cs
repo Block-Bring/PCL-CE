@@ -119,7 +119,14 @@ public sealed class StartupEffects(
             {
                 // 保留实时位图缓存供进场和退场复用；零 alpha 会被剔除，预绘制使用最低非零 alpha。
                 window.Opacity = 1d / 255d;
-                await Dispatcher.UIThread.AwaitWithPriority(WarmUpWindowAsync(root), DispatcherPriority.Loaded);
+                try
+                {
+                    await Dispatcher.UIThread.AwaitWithPriority(WarmUpWindowAsync(root), DispatcherPriority.Loaded);
+                }
+                catch (OperationCanceledException)
+                {
+                    LogWrapper.Debug("UI", "窗口预热超时，跳过预热继续播放进场动画");
+                }
             }
 
             if (_finishWindowAnimation is null) return;
@@ -159,7 +166,7 @@ public sealed class StartupEffects(
         {
             if (_finishWindowAnimation is null) return;
             Finish();
-            LogWrapper.Warn(ex, "UI", "窗口进场动画失败，直接显示窗口");
+            LogWrapper.Debug("UI", $"窗口进场动画失败，直接显示窗口：{ex.Message}");
         }
 
         void Finish()
