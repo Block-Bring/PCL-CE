@@ -141,16 +141,16 @@ public sealed class StartupEffects(
             AnimationService.Run(
                 new List<IAnimation>
                 {
-                    new OpacityAnimation(window, WindowTargetOpacity - window.Opacity, 250),
+                    new OpacityAnimation(window, WindowTargetOpacity - window.Opacity, 160),
                     new DoubleAnimation(
                         value => translate.Y += value,
                         -translate.Y,
-                        600,
+                        400,
                         ease: new BackEaseWithPowerOut(EasePower.Weak)),
                     new DoubleAnimation(
                         value => rotate.Angle += value,
                         -rotate.Angle,
-                        500,
+                        320,
                         ease: new BackEaseWithPowerOut(EasePower.Weak)),
                     new ActionAnimation(
                         () =>
