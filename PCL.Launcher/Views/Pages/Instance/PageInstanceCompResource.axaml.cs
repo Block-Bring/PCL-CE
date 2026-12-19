@@ -114,7 +114,7 @@ public partial class PageInstanceCompResource
                 Source = ViewModel
             });
         ViewModel.Configure(compType, CurrentLoaderFolder);
-        ViewModel.ReloadRequested += ReloadList;
+        ViewModel.ReloadRequested += RefreshList;
         ViewModel.PropertyChanged += (_, args) =>
         {
             if (string.IsNullOrEmpty(args.PropertyName))
@@ -246,13 +246,13 @@ public partial class PageInstanceCompResource
         SearchBox.Text = string.Empty;
         if (_refreshed)
         {
-            ReloadList();
+            RefreshList();
             return;
         }
 
         _refreshed = true;
         PanBack.ScrollToHome();
-        ReloadList();
+        RefreshList();
         ShowSchematicHintIfNeeded();
     }
 
@@ -480,10 +480,10 @@ public partial class PageInstanceCompResource
             loaderInput: GetLoaderData());
     }
 
-    private void ReloadList()
+    private bool ReloadList()
     {
         if (!LoaderRun(Loading.LoaderFolderRunType.RunOnUpdated))
-            return;
+            return false;
 
         // 只有真正开始新一轮加载时才收起旧内容，避免无变化刷新把页面清空。
         ViewModel.BeginLoading();
@@ -492,6 +492,14 @@ public partial class PageInstanceCompResource
         SearchBox.Text = string.Empty;
         PanBack.ScrollToHome();
         LauncherCommon.Log($"[System] 已刷新 {_compType} 列表");
+        return true;
+    }
+
+    private void RefreshList()
+    {
+        if (!ReloadList()
+            && LocalComp.CompResourceListLoader.State == LoadState.Finished)
+            BuildFromLoaderOutput();
     }
 
     public static void ForceReload(Comp.CompType compType)
@@ -643,11 +651,33 @@ public partial class PageInstanceCompResource
 
     private void RefreshFilterTexts()
     {
+        SyncFilterButtons();
         BtnFilterEnabled.IsVisible = ViewModel.ShowFilterEnabled;
         BtnFilterDisabled.IsVisible = ViewModel.ShowFilterDisabled;
         BtnFilterUpdatable.IsVisible = ViewModel.ShowFilterUpdatable;
         BtnFilterError.IsVisible = ViewModel.ShowFilterError;
         BtnFilterDuplicate.IsVisible = ViewModel.ShowFilterDuplicate;
+    }
+
+    private void SyncFilterButtons()
+    {
+        foreach (var button in new[]
+                 {
+                     BtnFilterAll,
+                     BtnFilterEnabled,
+                     BtnFilterDisabled,
+                     BtnFilterUpdatable,
+                     BtnFilterError,
+                     BtnFilterDuplicate
+                 })
+        {
+            if (!int.TryParse(button.Tag as string, out var index)
+                || index != ViewModel.FilterIndex)
+                continue;
+            if (!button.Checked)
+                button.SetChecked(true, false, false);
+            break;
+        }
     }
 
     private void ShowSortMenu()
@@ -1332,7 +1362,7 @@ public partial class PageInstanceCompResource
 
     public void RefreshModList()
     {
-        ReloadList();
+        RefreshList();
     }
 
     #endregion
